@@ -100,7 +100,8 @@ jobs:
       - name: Build docs
         run: |
           python -m pip install mkdocs-material
-          mkdocs build --site-dir site-docs
+          # Strict: a broken link or a page missing from nav fails the build, before it is published
+          mkdocs build --strict --site-dir site-docs
 
       - name: Assemble site
         run: |
