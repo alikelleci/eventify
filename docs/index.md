@@ -1,7 +1,6 @@
 ---
 title: Overview
 hide:
-  - navigation
   - toc
 ---
 
