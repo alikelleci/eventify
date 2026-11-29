@@ -1,3 +1,8 @@
+# A published GitHub Release (tag v1.2.3, or v1.2.3-rc.1 marked as prerelease) publishes the Maven packages and the
+# console image: 1. the version is checked (SemVer; a prerelease suffix exactly when GitHub marks it one), 2. the Maven
+# build and its tests run with that version, and each architecture's image is built once, 3. the signed packages go to
+# Maven Central (a lost response is recovered by checking what Central shows), then exactly the built images to ghcr.io,
+# 4. latest moves only to the highest stable version.
 name: Publish
 
 on:
@@ -20,6 +25,7 @@ jobs:
   prepare:
     name: Validate Release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -41,6 +47,7 @@ jobs:
     name: Verify Maven Release
     needs: prepare
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout release commit
         uses: actions/checkout@v4
@@ -62,10 +69,21 @@ jobs:
       - name: Build and test release artifacts
         run: mvn --batch-mode --no-transfer-progress verify -Prelease -Dgpg.skip=true
 
+      - name: Test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            **/target/surefire-reports
+            **/target/failsafe-reports
+          retention-days: 7
+
   build-docker:
     name: Build Release Image (${{ matrix.arch }})
     needs: prepare
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -92,6 +110,8 @@ jobs:
           build-args: RELEASE_VERSION=${{ needs.prepare.outputs.version }}
           tags: eventify-console:release-${{ matrix.arch }}
           labels: |
+            org.opencontainers.image.title=Eventify Console
+            org.opencontainers.image.licenses=Apache-2.0
             org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
@@ -112,6 +132,7 @@ jobs:
     name: Publish Maven
     needs: [prepare, build-maven, build-docker]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout release commit
         uses: actions/checkout@v4
@@ -173,6 +194,7 @@ jobs:
     name: Publish Docker Image
     needs: [prepare, build-maven, build-docker, publish-maven]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: write
@@ -223,6 +245,7 @@ jobs:
     needs: [prepare, publish-maven, publish-docker]
     if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: write
