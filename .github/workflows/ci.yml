@@ -1,3 +1,7 @@
+# Every pull request, and every push to main: the release check scripts, the Maven build with its unit and integration
+# tests (with the release profile: sources and javadoc packaged, not signed), the console image for amd64 and arm64, and
+# the website with its docs (MkDocs, strict). Branch protection needs only "Required CI": it passes when all of them do.
+# The website and docs built on main are what pages.yml deploys.
 name: CI
 
 on:
@@ -17,6 +21,7 @@ jobs:
   build:
     name: Build and Test
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -42,6 +47,17 @@ jobs:
       - name: Build and test release artifacts
         run: mvn --batch-mode verify -Prelease -Dgpg.skip=true
 
+      # Which test failed, and why: the reports of every module
+      - name: Test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            **/target/surefire-reports
+            **/target/failsafe-reports
+          retention-days: 7
+
   docker:
     name: Build Docker Image (${{ matrix.arch }})
     strategy:
@@ -53,6 +69,7 @@ jobs:
           - arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -70,10 +87,14 @@ jobs:
           tags: eventify-console:ci-${{ matrix.arch }}
           load: true
           push: false
+          # Each architecture its own cache; a release (publish.yml) still builds from scratch
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
 
   website:
     name: Build Website and Docs
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -89,6 +110,8 @@ jobs:
       - name: Build website
         working-directory: frontend
         run: |
+          # The npm of package.json's packageManager: Node 22's npm 10 refuses the lock file npm 11 wrote
+          npm install --global npm@11.6.2
           npm ci
           npm run build:website -- --base-href /eventify/
 
@@ -99,7 +122,8 @@ jobs:
 
       - name: Build docs
         run: |
-          python -m pip install mkdocs-material
+          # Pinned: a newer MkDocs or Material may change the theme or its overrides under the strict build
+          python -m pip install mkdocs-material==9.7.7
           # Strict: a broken link or a page missing from nav fails the build, before it is published
           mkdocs build --strict --site-dir site-docs
 
@@ -130,6 +154,7 @@ jobs:
     needs: [build, docker, website]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Require every validation job to succeed
         env:
