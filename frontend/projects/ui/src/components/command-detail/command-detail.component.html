@@ -139,9 +139,10 @@
   </div>
 }
 
-<!-- Produced event drawer -->
+<!-- Produced event drawer. Without autofocus: false its close button takes the focus on opening, with a focus ring. -->
 <p-drawer [(visible)]="drawerVisible" position="right"
   [modal]="true" styleClass="w-full lg:w-[600px]" [blockScroll]="true"
-  header="Event Details" appendTo="body">
+  header="Event Details" appendTo="body"
+  [closeButtonProps]="{ severity: 'secondary', text: true, rounded: true, autofocus: false }">
   <app-event-detail [event]="drawerEvent()" />
 </p-drawer>

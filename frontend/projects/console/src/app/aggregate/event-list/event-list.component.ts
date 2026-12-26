@@ -2,8 +2,8 @@ import { Component, DestroyRef, ElementRef, HostListener, OnInit, inject, input,
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY } from 'rxjs';
-import { TagModule } from 'primeng/tag';
-import { MessageService } from 'primeng/api';
+import { TagModule } from '@openng/optimus-ui/tag';
+import { MessageService } from '@openng/optimus-ui/api';
 import { EventifyService } from '@eventify/ui/services/eventify.service';
 import { CommandMessage, EventMessage } from '@eventify/ui/models';
 import { ListSkeletonComponent } from '@eventify/ui/components/skeletons/list-skeleton.component';

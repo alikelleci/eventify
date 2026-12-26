@@ -2,11 +2,11 @@ import { Component, input, output, signal, computed, effect, untracked, inject, 
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, Subscription } from 'rxjs';
-import { ButtonModule } from 'primeng/button';
-import { TagModule } from 'primeng/tag';
-import { TabsModule } from 'primeng/tabs';
-import { TooltipModule } from 'primeng/tooltip';
-import { MessageService } from 'primeng/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { TagModule } from '@openng/optimus-ui/tag';
+import { TabsModule } from '@openng/optimus-ui/tabs';
+import { TooltipModule } from '@openng/optimus-ui/tooltip';
+import { MessageService } from '@openng/optimus-ui/api';
 import { EventDetail, EventMessage } from '../../models';
 import { EventifyService } from '../../services/eventify.service';
 import { JsonHighlightPipe } from '../../pipes/json-highlight.pipe';

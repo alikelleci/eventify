@@ -100,12 +100,13 @@
 
 </div>
 
-<!-- Mobile drawer -->
+<!-- Mobile drawer. Without autofocus: false its close button takes the focus on opening, with a focus ring. -->
 @if (isMobile()) {
   <p-drawer [(visible)]="drawerVisible" position="right"
     [modal]="true" styleClass="w-full" [blockScroll]="true"
     [header]="isEvent(selected()) ? 'Event Details' : 'Command Details'"
-    appendTo="body">
+    appendTo="body"
+    [closeButtonProps]="{ severity: 'secondary', text: true, rounded: true, autofocus: false }">
     @if (isEvent(selected())) {
       <app-event-detail [event]="selectedEvent()" />
     } @else {

@@ -1,5 +1,5 @@
 import { Component, ElementRef, HostListener, ViewChild, computed, effect, inject, input, signal, viewChildren } from '@angular/core';
-import { TooltipModule, Tooltip } from 'primeng/tooltip';
+import { TooltipModule, Tooltip } from '@openng/optimus-ui/tooltip';
 import { AppEntry, BackendService } from '@eventify/ui/services/backend.service';
 import { InstanceListComponent } from '@eventify/ui/components/instance-list.component';
 import { TOOLTIP_DELAY_MS, appState, dotClass } from '@eventify/ui/status';

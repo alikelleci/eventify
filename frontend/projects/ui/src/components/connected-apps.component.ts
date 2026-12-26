@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { TooltipModule } from 'primeng/tooltip';
+import { TooltipModule } from '@openng/optimus-ui/tooltip';
 import { AppNode } from '../services/backend.service';
 import { InstanceListComponent } from './instance-list.component';
 import { StatusTone, TOOLTIP_DELAY_MS, dotClass, worst } from '../status';

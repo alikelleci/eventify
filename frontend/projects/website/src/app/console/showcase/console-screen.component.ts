@@ -1,10 +1,10 @@
 import { Component, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { of } from 'rxjs';
-import { MessageService } from 'primeng/api';
-import { ButtonModule } from 'primeng/button';
-import { TabsModule } from 'primeng/tabs';
-import { TagModule } from 'primeng/tag';
+import { MessageService } from '@openng/optimus-ui/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { TabsModule } from '@openng/optimus-ui/tabs';
+import { TagModule } from '@openng/optimus-ui/tag';
 import { AggregateState, EventDetail, EventMessage } from '@eventify/ui/models';
 import { EventifyService } from '@eventify/ui/services/eventify.service';
 import { EventDetailComponent } from '@eventify/ui/components/event-detail/event-detail.component';

@@ -1,15 +1,36 @@
-/* Shared by the console and the website: Tailwind, PrimeUI, icons and the base styles of the shared components. */
+/* Shared by the console and the website: Tailwind, Optimus UI, icons and the base styles of the shared components. */
 /* No automatic class detection: Tailwind would scan from the directory ng runs in, which misses files when that's a
    project folder. Each app lists its own sources (its code and ui) in its styles.css instead. */
-/* The order of the cascade layers, ours and PrimeNG's: a layer that isn't named here would come last and win.
-   PrimeNG sits before Tailwind's utilities, so classes like text-xl beat the theme's own rules (e.g. the icon size). */
-@layer theme, base, primeng, components, utilities;
+/* The order of the cascade layers, ours and Optimus UI's: a layer that isn't named here would come last and win.
+   Optimus UI sits before Tailwind's utilities, so classes like text-xl beat the theme's own rules (e.g. the icon size). */
+@layer theme, base, optimus, components, utilities;
 
 @import "tailwindcss" source(none);
-@import "primeicons/primeicons.css" layer(base);
+@import "@openng/icons/openng-icons.css" layer(base);
 @import "jsondiffpatch/formatters/styles/html.css";
 
-@plugin "tailwindcss-primeui";
+@plugin "@openng/optimus-ui-tailwindcss";
+
+/* These icons are drawn larger in their box than the rest of the design expects, each by its own amount: drawn smaller here,
+   the box stays as it is. An icon that isn't listed shows at its own size. */
+@layer base {
+  .pi::before { display: inline-block; scale: var(--icon-scale, 1); }
+  .pi-chevron-right { --icon-scale: 0.61; }
+  .pi-chevron-down { --icon-scale: 0.65; }
+  .pi-times { --icon-scale: 0.72; }
+  .pi-arrow-up-right { --icon-scale: 0.76; }
+  .pi-arrow-down, .pi-arrow-right, .pi-arrow-right-arrow-left, .pi-pause, .pi-play { --icon-scale: 0.78; }
+  .pi-list { --icon-scale: 0.79; }
+  .pi-github { --icon-scale: 0.8; }
+  .pi-history, .pi-pencil, .pi-server { --icon-scale: 0.855; }
+  .pi-book, .pi-camera, .pi-check, .pi-refresh, .pi-replay, .pi-search, .pi-sign-out { --icon-scale: 0.875; }
+  .pi-check-circle, .pi-info-circle, .pi-spinner, .pi-times-circle { --icon-scale: 0.9; }
+  .pi-bolt, .pi-copy { --icon-scale: 0.98; }
+  /* The same icons as Optimus UI draws them itself: closing a drawer or toast, a toast's own icon, a busy button */
+  svg[data-p-icon="times"] { scale: 0.72; }
+  svg[data-p-icon="check"] { scale: 0.875; }
+  svg:is([data-p-icon="times-circle"], [data-p-icon="info-circle"], [data-p-icon="exclamation-triangle"], [data-p-icon="spinner"]) { scale: 0.9; }
+}
 
 html, body {
   height: 100%;
