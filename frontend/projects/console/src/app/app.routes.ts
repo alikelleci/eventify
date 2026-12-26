@@ -9,7 +9,7 @@ export const routes: Routes = [
     component: ConsoleLayoutComponent,
     children: [
       { path: '', component: HomeComponent },
-      // A separate chunk, so the home page doesn't wait for the aggregate views (and jsondiffpatch).
+      // A separate chunk, so the home page doesn't wait for the aggregate views (and the JSON editor).
       { path: 'aggregates/:app/:type/:id', loadComponent: () => import('./aggregate/aggregate.component').then(m => m.AggregateComponent) },
     ],
   },

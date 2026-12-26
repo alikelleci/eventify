@@ -18,6 +18,8 @@ public enum Route {
   STATE(Target.OWNER),
   /** {@link Requests.Commands} */
   COMMANDS(Target.ANY),
+  /** {@link Requests.CommandAt} */
+  COMMAND(Target.ANY),
   /** The command to retry, as JSON. */
   RETRY_COMMAND(Target.ANY),
   /** No request data; answered with {@link NodeStatus}. */

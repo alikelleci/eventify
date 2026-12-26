@@ -7,7 +7,6 @@
 
 @import "tailwindcss" source(none);
 @import "@openng/icons/openng-icons.css" layer(base);
-@import "jsondiffpatch/formatters/styles/html.css";
 
 @plugin "@openng/optimus-ui-tailwindcss";
 
@@ -41,57 +40,6 @@ html, body {
   letter-spacing: -0.011em;
 }
 
-/* jsondiffpatch overrides */
-.jsondiffpatch-delta {
-  font-family: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, monospace;
-  font-size: 0.75rem;
-  width: 100%;
-  padding-left: 0;
-}
-.jsondiffpatch-delta ul {
-  padding-left: 1rem;
-}
-.jsondiffpatch-property-name {
-  color: rgb(51 65 85);
-}
-.jsondiffpatch-added .jsondiffpatch-property-name,
-.jsondiffpatch-added .jsondiffpatch-value pre,
-.jsondiffpatch-modified .jsondiffpatch-right-value pre,
-.jsondiffpatch-textdiff-added {
-  background: #d1fae5;
-  color: #065f46;
-}
-.jsondiffpatch-deleted .jsondiffpatch-property-name,
-.jsondiffpatch-deleted pre,
-.jsondiffpatch-modified .jsondiffpatch-left-value pre,
-.jsondiffpatch-textdiff-deleted {
-  background: #fee2e2;
-  color: #991b1b;
-  text-decoration: none;
-}
-.jsondiffpatch-unchanged {
-  color: #94a3b8;
-}
-@media (prefers-color-scheme: dark) {
-  .jsondiffpatch-property-name {
-    color: rgb(203 213 225);
-  }
-  .jsondiffpatch-added .jsondiffpatch-property-name,
-  .jsondiffpatch-added .jsondiffpatch-value pre,
-  .jsondiffpatch-modified .jsondiffpatch-right-value pre,
-  .jsondiffpatch-textdiff-added {
-    background: #064e3b;
-    color: #6ee7b7;
-  }
-  .jsondiffpatch-deleted .jsondiffpatch-property-name,
-  .jsondiffpatch-deleted pre,
-  .jsondiffpatch-modified .jsondiffpatch-left-value pre,
-  .jsondiffpatch-textdiff-deleted {
-    background: #450a0a;
-    color: #fca5a5;
-  }
-  .jsondiffpatch-unchanged {
-    color: #475569;
-  }
-}
-
+/* A button that is busy keeps its width: the spinner in its middle, its label kept (invisible) so nothing moves */
+.p-button.p-button-loading:not(.p-button-icon-only) > :not(.p-button-loading-icon) { visibility: hidden; }
+.p-button.p-button-loading:not(.p-button-icon-only) > .p-button-loading-icon { position: absolute; left: 50%; top: 50%; translate: -50% -50%; margin: 0; }

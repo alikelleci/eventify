@@ -62,6 +62,14 @@ public class ConsoleApiController {
         .map(ConsoleApiController::toResponse);
   }
 
+  /** One command in full: the list leaves out large payloads, and says where they are. */
+  @GetMapping("/{app}/aggregates/{aggregateType}/{aggregateId}/command")
+  public Mono<ResponseEntity<byte[]>> command(@PathVariable String app, @PathVariable String aggregateType, @PathVariable String aggregateId,
+                                              @RequestParam String topic, @RequestParam int partition, @RequestParam long offset) {
+    return gateway.sendToAny(app, Route.COMMAND, jsonMapper.writeValueAsBytes(new Requests.CommandAt(aggregateType, aggregateId, topic, partition, offset)))
+        .map(ConsoleApiController::toResponse);
+  }
+
   /**
    * The body is the command as the UI received it; the console passes it on without reading it. Only as JSON: a web
    * page elsewhere can't send that to the console without the browser asking the console first, which it refuses.

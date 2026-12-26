@@ -44,9 +44,9 @@
           <div class="text-sm text-red-600 dark:text-red-400">{{ cause() }}</div>
         </div>
         <p-button [text]="true" [rounded]="true" severity="danger"
-          [icon]="retrying() ? 'pi pi-spin pi-spinner' : 'pi pi-refresh'" size="small" styleClass="!w-24 !border !border-red-300 dark:!border-red-800"
-          [label]="retrying() ? 'Retrying…' : 'Retry'"
-          [disabled]="retrying()"
+          icon="pi pi-refresh" size="small" styleClass="!w-24 !border !border-red-300 dark:!border-red-800"
+          label="Retry"
+          [loading]="retrying()" [disabled]="!payload()"
           (onClick)="retry()" />
       </div>
     }
@@ -66,16 +66,14 @@
     </p-tabs>
   </div>
 
-  <div class="pt-4">
+  <div class="flex flex-1 flex-col pt-4">
     @if (activeTab() === 'payload') {
-      <div class="relative group">
-        <pre class="bg-surface-100 dark:bg-surface-800 rounded-lg px-4 py-3 text-xs leading-relaxed overflow-auto max-h-72 font-mono" [innerHTML]="payloadJson() | jsonHighlight"></pre>
+      <app-json-view [value]="payloadJson()" [note]="payload() ? null : '// The payload could not be loaded'" ariaLabel="Payload">
         <p-button [text]="true" [rounded]="true" severity="secondary"
-          class="!absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
           [icon]="copiedKey() === 'payload' ? 'pi pi-check' : 'pi pi-copy'"
           [pTooltip]="copiedKey() === 'payload' ? 'Copied!' : 'Copy'" tooltipPosition="top"
-          (onClick)="copy(payloadJson(), 'payload')" />
-      </div>
+          [disabled]="!payload()" (onClick)="copy(payloadJson()!, 'payload')" />
+      </app-json-view>
     }
     @if (activeTab() === 'metadata') {
       @if (metadata().length > 0) {
@@ -144,5 +142,5 @@
   [modal]="true" styleClass="w-full lg:w-[600px]" [blockScroll]="true"
   header="Event Details" appendTo="body"
   [closeButtonProps]="{ severity: 'secondary', text: true, rounded: true, autofocus: false }">
-  <app-event-detail [event]="drawerEvent()" />
+  <app-event-detail class="min-h-full" [event]="drawerEvent()" />
 </p-drawer>

@@ -34,9 +34,13 @@ class CommandRetry {
   private final Producer<String, Command> producer;
 
   CommandRetry(PluginContext eventify) {
+    this(eventify, new KafkaProducer<>(producerConfig(eventify), new StringSerializer(), new CommandSerde(eventify.getObjectMapper()).serializer()));
+  }
+
+  CommandRetry(PluginContext eventify, Producer<String, Command> producer) {
     this.eventify = eventify;
     this.objectMapper = eventify.getObjectMapper();
-    this.producer = new KafkaProducer<>(producerConfig(eventify), new StringSerializer(), new CommandSerde(objectMapper).serializer());
+    this.producer = producer;
   }
 
   void close() {
@@ -71,7 +75,8 @@ class CommandRetry {
       if (!handled) {
         return Result.badRequest("Not a command of this application: " + type);
       }
-      original = objectMapper.treeToValue(tree, Command.class);
+      // From the JSON, not from the tree: the tree holds decimals as doubles, so 10.00 would be sent as 10.0.
+      original = objectMapper.readValue(json, Command.class);
     } catch (Exception e) {
       log.warn("Cannot retry command, request could not be decoded", e);
       return Result.badRequest("Unreadable command.");

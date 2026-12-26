@@ -3,6 +3,7 @@ package io.github.alikelleci.eventify.console.client;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.alikelleci.eventify.console.client.ConsoleViews.CommandView;
 import io.github.alikelleci.eventify.console.client.ConsoleViews.CommandsPage;
+import io.github.alikelleci.eventify.console.client.ConsoleViews.Position;
 import io.github.alikelleci.eventify.console.client.ConsoleViews.Result;
 import io.github.alikelleci.eventify.console.protocol.Requests;
 import io.github.alikelleci.eventify.console.client.transport.CancelSignal;
@@ -26,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,6 +41,11 @@ class CommandHistory {
   private static final Duration COMMANDS_LOOKBACK = Duration.ofDays(7);
   /** Reading the commands stops after this long, so a read that can't finish doesn't keep a query thread. */
   private static final Duration MAX_COMMANDS_READ = Duration.ofSeconds(60);
+
+  /** Reading one command by its position is quick; it stops after this long. */
+  private static final Duration MAX_COMMAND_READ = Duration.ofSeconds(10);
+  /** Larger results are listed without the command's payload, so the largest list still fits in one reply (16 MB). */
+  static final int MAX_LISTED_SIZE = 16 * 1024;
 
   private final PluginContext eventify;
   private final ObjectMapper objectMapper;
@@ -67,10 +74,7 @@ class CommandHistory {
     String aggregateType = request.aggregateType();
     String aggregateId = request.aggregateId();
     int limit = request.limit();
-    // Eventify writes the result of every handled command to a result topic of its own.
-    Set<String> resultTopics = eventify.getCommandTopics(aggregateType).stream()
-        .map(TopicNames::resultTopicOf)
-        .collect(Collectors.toSet());
+    Set<String> resultTopics = resultTopics(aggregateType);
     if (resultTopics.isEmpty()) {
       return Result.ok(new CommandsPage(List.of(), COMMANDS_LOOKBACK.toDays(), false));
     }
@@ -104,10 +108,52 @@ class CommandHistory {
       return Result.unavailable("Unexpected error.");
     }
 
-    results.sort((a, b) -> b.command().getTimestamp().compareTo(a.command().getTimestamp()));
+    results.sort(Comparator.comparing(CommandView::timestamp).reversed());
     boolean truncated = results.size() > limit;
     List<CommandView> limited = truncated ? results.subList(0, limit) : results;
     return Result.ok(new CommandsPage(limited, COMMANDS_LOOKBACK.toDays(), truncated));
+  }
+
+  /** One command in full, from where the list said it is stored. */
+  Result<CommandView> readAt(Requests.CommandAt request, CancelSignal cancel) {
+    // The topic comes from the browser: only one with results of this aggregate is read.
+    if (!resultTopics(request.aggregateType()).contains(request.topic())) {
+      return Result.badRequest("Not a result topic of this aggregate: " + request.topic());
+    }
+
+    TopicPartition tp = new TopicPartition(request.topic(), request.partition());
+    try (KafkaConsumer<String, byte[]> consumer = new KafkaConsumer<>(consumerConfig(eventify), new StringDeserializer(), new ByteArrayDeserializer());
+         AutoCloseable stopOnCancel = cancel.onCancel(consumer::wakeup)) {
+      consumer.assign(List.of(tp));
+      long endOffset = consumer.endOffsets(List.of(tp), MAX_COMMAND_READ).getOrDefault(tp, 0L);
+      consumer.seek(tp, request.offset());
+
+      Instant deadline = Instant.now().plus(MAX_COMMAND_READ);
+      while (consumer.position(tp) < endOffset && consumer.position(tp) <= request.offset()) {
+        if (Instant.now().isAfter(deadline)) {
+          return Result.unavailable("Reading the command took too long.");
+        }
+        for (ConsumerRecord<String, byte[]> record : consumer.poll(Duration.ofSeconds(1))) {
+          if (record.offset() == request.offset() && request.aggregateId().equals(record.key()) && record.value() != null) {
+            return Result.ok(CommandView.of(new JsonDeserializer<>(CommandResult.class, objectMapper).deserialize(tp.topic(), record.value())));
+          }
+        }
+      }
+      // Deleted meanwhile, by the topic's retention.
+      return Result.notFound();
+    } catch (WakeupException e) {
+      return Result.unavailable("Cancelled.");
+    } catch (Exception e) {
+      log.warn("Failed to load command: aggregateType={}, aggregateId={}, position={}@{}", request.aggregateType(), request.aggregateId(), tp, request.offset(), e);
+      return Result.unavailable("Failed to read the command from topic " + tp.topic() + ": " + e.getMessage());
+    }
+  }
+
+  /** Eventify writes the result of every handled command to a result topic of its own. */
+  private Set<String> resultTopics(String aggregateType) {
+    return eventify.getCommandTopics(aggregateType).stream()
+        .map(TopicNames::resultTopicOf)
+        .collect(Collectors.toSet());
   }
 
   /**
@@ -148,7 +194,9 @@ class CommandHistory {
         try {
           CommandResult result = resultDeserializer.deserialize(topic, record.value());
           if (result != null && result.command() != null) {
-            results.add(CommandView.of(result));
+            results.add(record.value().length > MAX_LISTED_SIZE
+                ? CommandView.withoutPayload(result, new Position(topic, record.partition(), record.offset()))
+                : CommandView.of(result));
           }
         } catch (Exception e) {
           log.warn("Skipping unreadable command result: topic={}, partition={}, offset={}", topic, record.partition(), record.offset(), e);
