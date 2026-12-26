@@ -49,16 +49,14 @@
     </p-tabs>
   </div>
 
-  <div class="pt-4">
+  <div class="flex flex-1 flex-col pt-4">
     @if (activeTab() === 'payload') {
-      <div class="relative group mb-6">
-        <pre class="bg-surface-100 dark:bg-surface-800 rounded-lg px-4 py-3 text-xs leading-relaxed overflow-auto max-h-72 font-mono" [innerHTML]="payloadJson() | jsonHighlight"></pre>
+      <app-json-view [value]="payloadJson()" ariaLabel="Payload">
         <p-button [text]="true" [rounded]="true" severity="secondary"
-          class="!absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
           [icon]="copiedKey() === 'payload' ? 'pi pi-check' : 'pi pi-copy'"
-          [pTooltip]="copiedKey() === 'payload' ? 'Copied!' : 'Copy'" tooltipPosition="top"
-          (onClick)="copy(payloadJson(), 'payload')" />
-      </div>
+          [pTooltip]="payloadJson() === null ? 'Loading…' : copiedKey() === 'payload' ? 'Copied!' : 'Copy'" tooltipPosition="top"
+          [disabled]="payloadJson() === null" (onClick)="copy(payloadJson()!, 'payload')" />
+      </app-json-view>
     }
     @if (activeTab() === 'metadata') {
       @if (metadata().length > 0) {
@@ -94,37 +92,21 @@
       }
     }
     @if (activeTab() === 'state') {
-      <div class="relative group">
-        @if (!d.stateKnown) {
-          <!-- The events before this one were deleted at a snapshot: the state after it can't be rebuilt. -->
-          <pre class="bg-surface-100 dark:bg-surface-800 text-surface-400 rounded-lg px-4 py-3 text-xs leading-relaxed overflow-auto max-h-72 font-mono">// State unknown: the events before this one were deleted when a snapshot was taken</pre>
-        } @else if (showDiff() && canDiff()) {
-          <!-- Without a state on one side, the diff compares with an empty object:
-               all green when there was no state before this event, all red when there is none after it -->
-          <pre class="bg-surface-100 dark:bg-surface-800 rounded-lg px-4 py-3 text-xs leading-relaxed overflow-auto max-h-72 font-mono"
-               [innerHTML]="diffCurrent() | jsonDiff:diffPrevious()"></pre>
-        } @else if (d.state) {
-          <pre class="bg-surface-100 dark:bg-surface-800 rounded-lg px-4 py-3 text-xs leading-relaxed overflow-auto max-h-72 font-mono"
-               [innerHTML]="stateJson() | jsonHighlight"></pre>
-        } @else {
-          <!-- No state after this event, whatever the reason (e.g. its handler returned null). Show diff still shows what was removed. -->
-          <pre class="bg-surface-100 dark:bg-surface-800 text-surface-400 rounded-lg px-4 py-3 text-xs leading-relaxed overflow-auto max-h-72 font-mono">// No state</pre>
+      <app-json-view [value]="shownState()" [original]="diffing() ? diffPrevious() : null"
+                     [note]="stateNote()" ariaLabel="State">
+        @if (canDiff()) {
+          <p-button [text]="true" [rounded]="true" [severity]="showDiff() ? 'primary' : 'secondary'"
+            icon="pi pi-arrow-right-arrow-left" size="small" styleClass="!w-[6.5rem]"
+            [label]="showDiff() ? 'Hide diff' : 'Show diff'"
+            (onClick)="showDiff.set(!showDiff())" />
         }
-        <div class="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-          @if (canDiff()) {
-            <p-button [text]="true" [rounded]="true" [severity]="showDiff() ? 'primary' : 'secondary'"
-              icon="pi pi-arrow-right-arrow-left" size="small" styleClass="!w-[6.5rem]"
-              [label]="showDiff() ? 'Hide diff' : 'Show diff'"
-              (onClick)="showDiff.set(!showDiff())" />
-          }
-          @if (d.state) {
-            <p-button [text]="true" [rounded]="true" severity="secondary"
-              [icon]="copiedKey() === 'state' ? 'pi pi-check' : 'pi pi-copy'"
-              [pTooltip]="copiedKey() === 'state' ? 'Copied!' : 'Copy'" tooltipPosition="top"
-              (onClick)="copy(stateJson(), 'state')" />
-          }
-        </div>
-      </div>
+        @if (d.state) {
+          <p-button [text]="true" [rounded]="true" severity="secondary"
+            [icon]="copiedKey() === 'state' ? 'pi pi-check' : 'pi pi-copy'"
+            [pTooltip]="stateJson() === null ? 'Loading…' : copiedKey() === 'state' ? 'Copied!' : 'Copy'" tooltipPosition="top"
+            [disabled]="stateJson() === null" (onClick)="copy(stateJson()!, 'state')" />
+        }
+      </app-json-view>
       @if (d.stateKnown && !d.previousStateKnown) {
         <p class="mt-2 text-xs text-surface-400">No diff: the state before this event is unknown, because the events before it were deleted when a snapshot was taken.</p>
       }

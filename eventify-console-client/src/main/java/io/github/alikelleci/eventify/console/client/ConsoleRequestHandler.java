@@ -80,6 +80,18 @@ class ConsoleRequestHandler {
               requireAggregateId(request.aggregateId()),
               clampLimit(request.limit(), MAX_PAGE_SIZE)), cancel));
         }
+        case COMMAND -> {
+          Requests.CommandAt request = read(data, Requests.CommandAt.class);
+          if (request.partition() == null || request.partition() < 0 || request.offset() == null || request.offset() < 0) {
+            throw new BadRequestException("partition and offset are required.");
+          }
+          yield toReply(service.getCommand(new Requests.CommandAt(
+              requireAggregateType(request.aggregateType()),
+              requireAggregateId(request.aggregateId()),
+              require("topic", request.topic()),
+              request.partition(),
+              request.offset()), cancel));
+        }
         case RETRY_COMMAND -> toReply(service.retryCommand(data));
         case STATUS -> toReply(service.getStatus());
       };

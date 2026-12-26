@@ -30,3 +30,6 @@ build/
 ### VS Code ###
 .vscode/
 .DS_Store
+
+# The docs as MkDocs builds them (mkdocs build --site-dir site-docs)
+site-docs/

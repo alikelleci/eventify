@@ -2,11 +2,11 @@ import { Component, inject, signal, computed, effect, untracked, viewChild, Host
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { distinctUntilChanged, map } from 'rxjs';
-import { ButtonModule } from 'primeng/button';
-import { DrawerModule } from 'primeng/drawer';
-import { TabsModule } from 'primeng/tabs';
-import { ToastModule } from 'primeng/toast';
-import { MessageService } from 'primeng/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { DrawerModule } from '@openng/optimus-ui/drawer';
+import { TabsModule } from '@openng/optimus-ui/tabs';
+import { ToastModule } from '@openng/optimus-ui/toast';
+import { MessageService } from '@openng/optimus-ui/api';
 
 import { CommandMessage, EventMessage } from '@eventify/ui/models';
 import { AggregateRef, SearchService } from '../services/search.service';

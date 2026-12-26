@@ -1,13 +1,17 @@
 package io.github.alikelleci.eventify.console.client;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.fasterxml.jackson.databind.util.RawValue;
 import io.github.alikelleci.eventify.console.protocol.ReplyHeader;
+import io.github.alikelleci.eventify.console.protocol.Requests;
 import io.github.alikelleci.eventify.core.aggregate.AggregateState;
 import io.github.alikelleci.eventify.core.command.Command;
 import io.github.alikelleci.eventify.core.command.CommandResult;
 import io.github.alikelleci.eventify.core.event.Event;
+import io.github.alikelleci.eventify.core.message.Metadata;
 
+import java.time.Instant;
 import java.util.List;
 
 /** What the console is answered: pages of events and commands, and the outcome of each query. */
@@ -27,18 +31,45 @@ final class ConsoleViews {
   /**
    * A command as the console shows it: the command's own fields, with how its handling ended.
    *
-   * @param result "success" or "failure", as in the command's {@link CommandResult}
-   * @param cause  why it failed; {@code null} when it succeeded
+   * @param command   the whole command; {@code null} when its payload is too large for the list
+   * @param summary   then the command without its payload
+   * @param payloadAt then where to read the whole command, see {@link Requests.CommandAt}
+   * @param result    "success" or "failure", as in the command's {@link CommandResult}
+   * @param cause     why it failed; {@code null} when it succeeded
    */
-  record CommandView(@JsonUnwrapped Command command, String result, String cause) {
+  record CommandView(@JsonUnwrapped Command command, @JsonUnwrapped CommandSummary summary, Position payloadAt, String result, String cause) {
 
     static CommandView of(CommandResult result) {
-      return result instanceof CommandResult.Failure failure
-          ? new CommandView(failure.command(), "failure", failure.cause())
-          : new CommandView(result.command(), "success", null);
+      return new CommandView(result.command(), null, null, outcome(result), cause(result));
+    }
+
+    static CommandView withoutPayload(CommandResult result, Position payloadAt) {
+      Command command = result.command();
+      CommandSummary summary = new CommandSummary(command.getId(), command.getTimestamp(), command.getType(), command.getMetadata(), command.getAggregateId());
+      return new CommandView(null, summary, payloadAt, outcome(result), cause(result));
+    }
+
+    Instant timestamp() {
+      return command != null ? command.getTimestamp() : summary.timestamp();
+    }
+
+    private static String outcome(CommandResult result) {
+      return result instanceof CommandResult.Failure ? "failure" : "success";
+    }
+
+    private static String cause(CommandResult result) {
+      return result instanceof CommandResult.Failure failure ? failure.cause() : null;
     }
   }
-  record EventsPage(List<Event> events, Long nextCursor) {}
+
+  record CommandSummary(String id, Instant timestamp, String type, Metadata metadata, String aggregateId) {}
+
+  /** Where a record is stored. */
+  record Position(String topic, int partition, long offset) {}
+
+  /** The events without their payloads, which can be large: {@link EventDetail} has the payload. */
+  record EventsPage(@JsonIgnoreProperties("payload") List<Event> events, Long nextCursor) {}
+
   /**
    * An event with the state after and before it. A state is {@code null} when there is none, or when it is unknown:
    * {@code stateKnown} and {@code previousStateKnown} tell which. A state is unknown when the events before it were
@@ -62,7 +93,8 @@ final class ConsoleViews {
       return new EventDetail(event, null, null, false, false);
     }
   }
-  record CommandEventsPage(List<Event> events) {}
+  /** Without payloads, as in {@link EventsPage}. */
+  record CommandEventsPage(@JsonIgnoreProperties("payload") List<Event> events) {}
 
   /** The outcome of a query, as the console is told it, with the answer when it's {@link ReplyHeader.Status#OK}. */
   record Result<T>(ReplyHeader header, T value) {

@@ -124,6 +124,23 @@ class ConsoleServerTest {
   }
 
   @Test
+  @DisplayName("Should ask for one command by where it is stored")
+  void oneCommandIsAskedForByItsPosition() {
+    Map<String, String> received = new ConcurrentHashMap<>();
+    connect("command", "command.a:0", (route, data, cancel) -> {
+      received.put(route, new String(data, StandardCharsets.UTF_8));
+      return new Reply(ReplyHeader.ok(), "{\"id\":\"c1\"}".getBytes(StandardCharsets.UTF_8));
+    });
+    awaitInstances("command", 1);
+
+    client.get().uri("/api/apps/command/aggregates/order/order-1/command?topic=commands.order.results&partition=1&offset=42").exchange()
+        .expectStatus().isOk()
+        .expectBody().json("{\"id\":\"c1\"}");
+    assertThat(received.get(Route.COMMAND.name()))
+        .contains("\"aggregateType\":\"order\"", "\"aggregateId\":\"order-1\"", "\"topic\":\"commands.order.results\"", "\"partition\":1", "\"offset\":42");
+  }
+
+  @Test
   @DisplayName("Should pass a retried command on without reading it")
   void aRetryPassesTheCommandOnUnread() {
     Map<String, String> received = new ConcurrentHashMap<>();

@@ -188,6 +188,41 @@ class ConsoleServiceRoutingIT {
     }
   }
 
+  @Test
+  @DisplayName("Should list a large command without its payload, and read it in full from where it is stored")
+  void aLargeCommandIsReadOnItsOwn() throws Exception {
+    first = start("large-test", "large");
+    await().atMost(Duration.ofSeconds(60)).until(() -> first.getKafkaStreams().state() == KafkaStreams.State.RUNNING);
+
+    String id = "item-large";
+    String name = "x".repeat(CommandHistory.MAX_LISTED_SIZE);
+    try (KafkaProducer<String, Command> producer = new KafkaProducer<>(
+        Map.of(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers()), new StringSerializer(), new JsonSerializer<>())) {
+      producer.send(new ProducerRecord<>("commands.item", id, Command.builder().payload(CreateItem.builder().id(id).name(name).build()).build())).get();
+    }
+
+    ConsoleService service = new ConsoleService(first, new StatusTracker());
+    try {
+      await().atMost(Duration.ofSeconds(60)).untilAsserted(() ->
+          assertThat(service.getCommands(new Requests.Commands("item", id, 50), new CancelSignal()).value().commands()).hasSize(1));
+      ConsoleViews.CommandView listed = service.getCommands(new Requests.Commands("item", id, 50), new CancelSignal()).value().commands().get(0);
+      assertThat(listed.command()).isNull();
+      ConsoleViews.Position at = listed.payloadAt();
+
+      ConsoleViews.CommandView whole = service.getCommand(new Requests.CommandAt("item", id, at.topic(), at.partition(), at.offset()), new CancelSignal()).value();
+      assertThat(whole.command().getId()).isEqualTo(listed.summary().id());
+      assertThat(((CreateItem) whole.command().getPayload()).getName()).isEqualTo(name);
+      assertThat(whole.result()).isEqualTo("success");
+
+      // Only this aggregate's own results: no other topic, aggregate or missing record.
+      assertThat(service.getCommand(new Requests.CommandAt("item", id, "commands.item", 0, 0L), new CancelSignal()).header().status()).isEqualTo(ReplyHeader.Status.BAD_REQUEST);
+      assertThat(service.getCommand(new Requests.CommandAt("item", "other", at.topic(), at.partition(), at.offset()), new CancelSignal())).isEqualTo(Result.notFound());
+      assertThat(service.getCommand(new Requests.CommandAt("item", id, at.topic(), at.partition(), at.offset() + 1000), new CancelSignal())).isEqualTo(Result.notFound());
+    } finally {
+      service.close();
+    }
+  }
+
   /** The class changed since the event was stored: here its deserializer fails, as a changed field type would. */
   @Test
   @DisplayName("Should say why, not answer an unexpected error, when a stored event can't be read")

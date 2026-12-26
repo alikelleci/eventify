@@ -135,6 +135,8 @@
                         </goals>
                         <configuration>
                             <nodeVersion>v22.22.3</nodeVersion>
+                            <!-- The npm of package.json's packageManager: Node 22's npm 10 refuses the lock file npm 11 wrote -->
+                            <npmVersion>11.6.2</npmVersion>
                         </configuration>
                     </execution>
                     <execution>

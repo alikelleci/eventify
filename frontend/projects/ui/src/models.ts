@@ -7,7 +7,9 @@ export interface CommandMessage {
   id: string;
   timestamp: string;
   type: string;
-  payload: Record<string, unknown> & { '@class'?: string };
+  /** As JSON text. Missing in the list when it is large: payloadAt then says where to read the whole command. */
+  payload?: string;
+  payloadAt?: { topic: string; partition: number; offset: number };
   metadata: Record<string, string>;
   aggregateId: string;
   /** How its handling ended. */
@@ -24,13 +26,13 @@ export interface CommandsPage {
   truncated?: boolean;
 }
 
+/** An event without its payload, as in the lists: EventDetail has it. */
 export interface EventMessage {
   /** The aggregate this event belongs to, e.g. "order". */
   aggregateType: string;
   id: string;
   timestamp: string;
   type: string;
-  payload: Record<string, unknown> & { '@class'?: string };
   metadata: Record<string, string>;
   aggregateId: string;
   revision: number;
@@ -47,7 +49,8 @@ export interface EventsPage {
 export interface AggregateState {
   timestamp: string;
   type: string;
-  payload: Record<string, unknown> & { '@class'?: string };
+  /** As JSON text. */
+  payload: string;
   metadata: Record<string, string>;
   aggregateId: string;
   /** The sequence of the last event applied to it. */
@@ -55,7 +58,8 @@ export interface AggregateState {
 }
 
 export interface EventDetail {
-  event: EventMessage;
+  /** The payload is JSON text. */
+  event: EventMessage & { payload: string };
   state: AggregateState | null;
   previousState: AggregateState | null;
   /** False when the state after the event can't be rebuilt: the events before it were deleted at a snapshot. */

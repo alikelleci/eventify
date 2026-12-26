@@ -1,10 +1,10 @@
 import { Component, viewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { of } from 'rxjs';
-import { MessageService } from 'primeng/api';
-import { ButtonModule } from 'primeng/button';
-import { TabsModule } from 'primeng/tabs';
-import { TagModule } from 'primeng/tag';
+import { MessageService } from '@openng/optimus-ui/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { TabsModule } from '@openng/optimus-ui/tabs';
+import { TagModule } from '@openng/optimus-ui/tag';
 import { AggregateState, EventDetail, EventMessage } from '@eventify/ui/models';
 import { EventifyService } from '@eventify/ui/services/eventify.service';
 import { EventDetailComponent } from '@eventify/ui/components/event-detail/event-detail.component';
@@ -46,7 +46,7 @@ const STEPS: Step[] = [
 
 /** The events newest first, like the console list, with the state after each one. */
 function buildOrder() {
-  const events: EventMessage[] = [];
+  const events: EventDetail['event'][] = [];
   const states = new Map<number, AggregateState>();
   let order: Record<string, unknown> = {};
   let sequence = 0;
@@ -54,16 +54,16 @@ function buildOrder() {
   STEPS.forEach((step, index) => {
     const correlationId = `5f0c2b1e-7d4a-4c8e-9b3f-${String(index + 1).padStart(12, '0')}`;
     step.events.forEach((e, i) => {
-      const event: EventMessage = {
+      const event: EventDetail['event'] = {
         id: `8c1d4e2a-3b5f-4a6c-9d7e-${String(++sequence).padStart(12, '0')}`, sequence, timestamp: at(step.minutesAgo, (i + 1) * 4),
         type: e.type, aggregateType: 'order', aggregateId: ORDER_ID, revision: e.revision ?? 1,
-        payload: { id: ORDER_ID, ...e.payload }, metadata: { '$correlationId': correlationId },
+        payload: JSON.stringify({ id: ORDER_ID, ...e.payload }), metadata: { '$correlationId': correlationId },
       };
       order = e.apply(order, event.timestamp);
       events.push(event);
       states.set(event.sequence, {
         aggregateId: ORDER_ID, type: 'Order', version: event.sequence,
-        timestamp: event.timestamp, metadata: {}, payload: order,
+        timestamp: event.timestamp, metadata: {}, payload: JSON.stringify(order),
       });
     });
   });
@@ -121,7 +121,7 @@ const EXAMPLE_API: Partial<EventifyService> = {
       </div>
 
       <!-- The aggregate page, as in aggregate.component.html -->
-      <div class="flex h-[34rem]">
+      <div class="flex h-[39rem]">
         <div class="flex w-[340px] shrink-0 flex-col border-r border-surface-100 dark:border-surface-800">
           <p-tabs value="events" class="!bg-transparent">
             <div class="relative px-4">
@@ -157,8 +157,8 @@ const EXAMPLE_API: Partial<EventifyService> = {
           </div>
         </div>
 
-        <div class="flex-1 overflow-hidden px-6 py-5">
-          <app-event-detail [event]="selected" (loaded)="showStateDiff()" />
+        <div class="flex flex-1 flex-col overflow-hidden px-6 py-5">
+          <app-event-detail class="flex-1" [event]="selected" (loaded)="showStateDiff()" />
         </div>
       </div>
     </div>

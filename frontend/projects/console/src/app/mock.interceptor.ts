@@ -1,6 +1,6 @@
 import { HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { of, delay } from 'rxjs';
-import { AggregateState, CommandEventsPage, CommandMessage, CommandsPage, EventDetail, EventMessage, EventsPage } from '@eventify/ui/models';
+import { AggregateState, CommandMessage, EventMessage } from '@eventify/ui/models';
 import { AppEntry, AppNode } from '@eventify/ui/services/backend.service';
 import { InstanceStatus } from '@eventify/ui/status';
 
@@ -71,10 +71,13 @@ const REJECTED_ORDER: Step[] = [
 const NOW = Date.now();
 
 interface History {
-  commands: CommandMessage[];               // newest first, like the backend
-  events: EventMessage[];                   // newest first
-  states: Record<number, AggregateState>;   // the order after each event, by its sequence
+  commands: Wire<CommandMessage>[];               // newest first, like the backend
+  events: Wire<EventMessage>[];                   // newest first
+  states: Record<number, Wire<AggregateState>>;   // the order after each event, by its sequence
 }
+
+/** As the backend sends it: the payload as an object. The service makes it text. */
+type Wire<T> = Omit<T, 'payload'> & { payload: Record<string, unknown> };
 
 function buildHistory(aggregateType: string, orderId: string, steps: Step[]): History {
   let ids = 0;
@@ -82,8 +85,8 @@ function buildHistory(aggregateType: string, orderId: string, steps: Step[]): Hi
   // Fake UUIDs, like the backend's message IDs; distinct from the correlation IDs.
   const nextId = () => fakeUuid(1000 + ++ids);
 
-  const commands: CommandMessage[] = [];
-  const events: EventMessage[] = [];
+  const commands: Wire<CommandMessage>[] = [];
+  const events: Wire<EventMessage>[] = [];
 
   steps.forEach((step, index) => {
     const commandId = nextId();
@@ -124,7 +127,7 @@ function buildHistory(aggregateType: string, orderId: string, steps: Step[]): Hi
   });
 
   // The order after each event, applied oldest first.
-  const states: Record<number, AggregateState> = {};
+  const states: Record<number, Wire<AggregateState>> = {};
   let order: Record<string, unknown> = {};
   events.forEach(e => {
     order = applyEvent(order, e);
@@ -138,7 +141,7 @@ function buildHistory(aggregateType: string, orderId: string, steps: Step[]): Hi
   return { commands: newestFirst(commands), events: newestFirst(events), states };
 }
 
-function applyEvent(order: Record<string, unknown>, event: EventMessage): Record<string, unknown> {
+function applyEvent(order: Record<string, unknown>, event: Wire<EventMessage>): Record<string, unknown> {
   const p = event.payload;
   switch (event.type) {
     case 'OrderPlaced':
@@ -174,6 +177,12 @@ function historyOf(aggregateType: string, aggregateId: string): History {
 }
 
 const respond = (body: unknown, ms: number) => of(new HttpResponse({ status: 200, body })).pipe(delay(ms));
+
+/** Lists have events without their payload. */
+const withoutPayload = ({ payload, ...event }: Wire<EventMessage>) => event;
+
+/** As text, as the aggregate requests ask for it. */
+const respondJson = (body: unknown, ms: number) => respond(JSON.stringify(body), ms);
 
 /** An example application, without how its instances are doing: apps() adds that. */
 type MockApp = { name: string; aggregateTypes: string[]; nodes: Omit<AppNode, 'status'>[] };
@@ -222,12 +231,12 @@ export const mockInterceptor: HttpInterceptorFn = (req, next) => {
   if (commandEventsMatch) {
     const commandId = decodeURIComponent(commandEventsMatch[1]);
     // Oldest first, like the real backend, which reads the event store in key order.
-    return respond({ events: events.filter(e => e.metadata['$causationId'] === commandId).reverse() } satisfies CommandEventsPage, 300);
+    return respondJson({ events: events.filter(e => e.metadata['$causationId'] === commandId).reverse().map(withoutPayload) }, 300);
   }
 
   if (req.url.includes('/commands')) {
     // Commands are polled from Kafka, which is always slower than reading the event store.
-    return respond({ commands, lookbackDays: 7, truncated: false } satisfies CommandsPage, 2000);
+    return respondJson({ commands, lookbackDays: 7, truncated: false }, 2000);
   }
 
   if (req.url.includes('/events')) {
@@ -236,11 +245,11 @@ export const mockInterceptor: HttpInterceptorFn = (req, next) => {
       const sequence = Number(eventDetailMatch[1]);
       const index = events.findIndex(e => e.sequence === sequence);
       if (index === -1) return of(new HttpResponse({ status: 404, body: 'Not Found' }));
-      const detail: EventDetail = { event: events[index], state: states[sequence] ?? null, previousState: states[sequence - 1] ?? null, stateKnown: true, previousStateKnown: true };
-      return respond(detail, 300);
+      const detail = { event: events[index], state: states[sequence] ?? null, previousState: states[sequence - 1] ?? null, stateKnown: true, previousStateKnown: true };
+      return respondJson(detail, 300);
     }
 
-    return respond({ events, nextCursor: null } satisfies EventsPage, 400);
+    return respondJson({ events: events.map(withoutPayload), nextCursor: null }, 400);
   }
 
   return next(req);

@@ -2,6 +2,7 @@ package io.github.alikelleci.eventify.console.client;
 
 import com.fasterxml.jackson.databind.util.RawValue;
 import io.github.alikelleci.eventify.console.client.ConsoleViews.CommandEventsPage;
+import io.github.alikelleci.eventify.console.client.ConsoleViews.CommandView;
 import io.github.alikelleci.eventify.console.client.ConsoleViews.CommandsPage;
 import io.github.alikelleci.eventify.console.client.ConsoleViews.EventDetail;
 import io.github.alikelleci.eventify.console.client.ConsoleViews.EventsPage;
@@ -67,6 +68,11 @@ class ConsoleService {
   /** @see CommandHistory#read */
   Result<CommandsPage> getCommands(Requests.Commands request, CancelSignal cancel) {
     return commandHistory.read(request, cancel);
+  }
+
+  /** @see CommandHistory#readAt */
+  Result<CommandView> getCommand(Requests.CommandAt request, CancelSignal cancel) {
+    return commandHistory.readAt(request, cancel);
   }
 
   Result<CommandEventsPage> getEventsOfCommand(Requests.EventsOfCommand request) {

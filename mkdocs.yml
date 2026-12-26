@@ -4,6 +4,9 @@ site_description: Event sourcing for Java, built on Kafka
 site_author: Ali Kelleci
 repo_name: alikelleci/eventify
 repo_url: https://github.com/alikelleci/eventify
+# The theme overrides live in docs/ but aren't pages: not published
+exclude_docs: |
+  overrides/
 
 theme:
   name: material

@@ -1,20 +1,21 @@
 import { Component, input, output, signal, computed, effect, untracked, inject, DestroyRef } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, EMPTY, Subscription } from 'rxjs';
-import { ButtonModule } from 'primeng/button';
-import { DrawerModule } from 'primeng/drawer';
-import { TagModule } from 'primeng/tag';
-import { TabsModule } from 'primeng/tabs';
-import { TooltipModule } from 'primeng/tooltip';
-import { MessageService } from 'primeng/api';
+import { catchError, EMPTY, Subscription, forkJoin, of } from 'rxjs';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { DrawerModule } from '@openng/optimus-ui/drawer';
+import { TagModule } from '@openng/optimus-ui/tag';
+import { TabsModule } from '@openng/optimus-ui/tabs';
+import { TooltipModule } from '@openng/optimus-ui/tooltip';
+import { MessageService } from '@openng/optimus-ui/api';
 import { CommandMessage, EventMessage } from '../../models';
 import { EventifyService } from '../../services/eventify.service';
-import { JsonHighlightPipe } from '../../pipes/json-highlight.pipe';
+import { JsonViewComponent } from '../json-view/json-view.component';
 import { DetailSkeletonComponent } from '../skeletons/detail-skeleton.component';
 import { afterMinLoading } from '../../loading-timing';
 import { copyToClipboard } from '../../clipboard';
-import { formatPayload, metadataEntries } from '../../payload';
+import { prettyJson } from '../../json/json';
+import { metadataEntries } from '../../payload';
 import { EventDetailComponent } from '../event-detail/event-detail.component';
 import { TimelineItemComponent } from '../timeline-item.component';
 import { errorDetail } from '../../errors';
@@ -23,10 +24,12 @@ import { errorDetail } from '../../errors';
   selector: 'app-command-detail',
   templateUrl: './command-detail.component.html',
   standalone: true,
+  // A column, so the JSON fills what is left of the pane's height.
+  host: { class: 'flex flex-col' },
   imports: [
     DatePipe,
     ButtonModule, DrawerModule, TagModule, TabsModule, TooltipModule,
-    JsonHighlightPipe, EventDetailComponent, DetailSkeletonComponent, TimelineItemComponent,
+    JsonViewComponent, EventDetailComponent, DetailSkeletonComponent, TimelineItemComponent,
   ],
 })
 export class CommandDetailComponent {
@@ -42,8 +45,11 @@ export class CommandDetailComponent {
   command = input<CommandMessage | null>(null);
   // Loading follows the id: a refreshed copy of the same command updates its fields without reloading or resetting the tabs.
   private readonly commandId = computed(() => this.command()?.id);
-  // Derived once per command, not in the template: payloads can be large (see EventDetailComponent).
-  readonly payloadJson = computed(() => { const c = this.command(); return c ? formatPayload(c.payload) : ''; });
+  /** The payload of a command the list has without it. */
+  private readonly fetchedPayload = signal<string | undefined>(undefined);
+  readonly payload = computed(() => this.command()?.payload ?? this.fetchedPayload());
+  readonly notLoaded = 'The payload could not be loaded';
+  readonly payloadJson = prettyJson(() => { const text = this.payload(); return text ? { text } : null; });
   readonly metadata = computed(() => metadataEntries(this.command()?.metadata));
 
   producedEvents = signal<EventMessage[] | null>(null);
@@ -69,20 +75,28 @@ export class CommandDetailComponent {
       // A new selection cancels the previous request, so a slower earlier response can't show up for this one.
       this.request?.unsubscribe();
       this.producedEvents.set(null);
+      this.fetchedPayload.set(undefined);
       this.activeTab.set('payload');
       this.drawerVisible.set(false);
       this.drawerEvent.set(null);
       if (!cmd) { this.loading.set(false); return; }
       const startedAt = Date.now();
       this.loading.set(true);
-      this.request = this.svc.getEventsOfCommand(this.aggregateType(), cmd).pipe(
+      const whole = cmd.payload || !cmd.payloadAt ? of(cmd) : this.svc.getCommand(this.aggregateType(), cmd).pipe(
+        catchError(err => {
+          this.messageService.add({ severity: 'error', summary: 'Error', detail: errorDetail(err, 'Failed to load the payload of this command.') });
+          return of(cmd);
+        }),
+      );
+      this.request = forkJoin([this.svc.getEventsOfCommand(this.aggregateType(), cmd), whole]).pipe(
         takeUntilDestroyed(this.destroyRef),
         catchError(err => {
           this.messageService.add({ severity: 'error', summary: 'Error', detail: errorDetail(err, 'Failed to load the events of this command.') });
           this.finishLoading();
           return EMPTY;
         }),
-      ).subscribe(page => {
+      ).subscribe(([page, { payload }]) => {
+        this.fetchedPayload.set(payload);
         this.producedEvents.set(page.events);
         afterMinLoading(startedAt, () => { if (this.commandId() === id) this.finishLoading(); });
       });
@@ -96,11 +110,11 @@ export class CommandDetailComponent {
 
   retry() {
     const cmd = this.command();
-    if (!cmd || this.retrying()) return;
-    // Like the skeletons: "Retrying…" stays at least MIN_LOADING_MS, so a fast response doesn't make the button flicker.
+    if (!cmd || !this.payload() || this.retrying()) return;
+    // Like the skeletons: the spinner stays at least MIN_LOADING_MS, so a fast response doesn't make the button flicker.
     const startedAt = Date.now();
     this.retrying.set(true);
-    this.svc.retryCommand(cmd).pipe(
+    this.svc.retryCommand({ ...cmd, payload: this.payload() }).pipe(
       takeUntilDestroyed(this.destroyRef),
       catchError(err => {
         afterMinLoading(startedAt, () => {
