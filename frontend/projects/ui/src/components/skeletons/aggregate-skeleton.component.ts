@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { SkeletonModule } from 'primeng/skeleton';
+import { SkeletonModule } from '@openng/optimus-ui/skeleton';
 import { ListSkeletonComponent } from './list-skeleton.component';
 import { DetailSkeletonComponent } from './detail-skeleton.component';
 
@@ -16,7 +16,7 @@ import { DetailSkeletonComponent } from './detail-skeleton.component';
         <div class="flex items-center border-b border-surface-200 dark:border-surface-700">
           <div class="flex items-center h-[1.3125rem] px-4 py-3.5 box-content"><p-skeleton width="2.8rem" height="0.875rem" /></div>
           <div class="flex items-center h-[1.3125rem] px-4 py-3.5 box-content"><p-skeleton width="4.7rem" height="0.875rem" /></div>
-          <p-skeleton shape="circle" size="1.25rem" styleClass="ml-auto mr-2.5" />
+          <p-skeleton shape="circle" size="1.25rem" />
         </div>
       </div>
       <div class="flex-1 min-h-0 px-4 pt-3 pb-4">

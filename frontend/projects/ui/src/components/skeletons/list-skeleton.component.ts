@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { SkeletonModule } from 'primeng/skeleton';
+import { SkeletonModule } from '@openng/optimus-ui/skeleton';
 import { TimelineItemComponent } from '../timeline-item.component';
 
 /** Placeholder timeline rows, the same height as a real events/commands list item. */

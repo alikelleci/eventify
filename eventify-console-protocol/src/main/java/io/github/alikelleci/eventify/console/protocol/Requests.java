@@ -31,4 +31,8 @@ public final class Requests {
 
   public record Commands(String aggregateType, String aggregateId, Integer limit) {
   }
+
+  /** One command in full, by where its result is stored: the list leaves out large payloads and says where they are. */
+  public record CommandAt(String aggregateType, String aggregateId, String topic, Integer partition, Long offset) {
+  }
 }

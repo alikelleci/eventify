@@ -22,7 +22,7 @@
         </p>
         <div class="mt-6 flex flex-wrap gap-2">
           <p-button label="Change the ID" icon="pi pi-pencil" size="small" (onClick)="changeId()" />
-          <p-button label="Check again" icon="pi pi-refresh" size="small" severity="secondary" [outlined]="true"
+          <p-button label="Check again" icon="pi pi-refresh" size="small" styleClass="!w-[6.75rem]" severity="secondary" [outlined]="true"
                     [loading]="checkingAgain()" (onClick)="checkAgain()" />
         </div>
       </div>
@@ -77,12 +77,12 @@
   @if (!isMobile()) {
     <div class="flex-1 overflow-y-auto">
       @if (isEvent(selected())) {
-        <div class="px-6 py-5">
-          <app-event-detail [event]="selectedEvent()" (loaded)="onDetailLoaded()" />
+        <div class="flex min-h-full flex-col px-6 py-5">
+          <app-event-detail class="flex-1" [event]="selectedEvent()" (loaded)="onDetailLoaded()" />
         </div>
       } @else if (isCommand(selected())) {
-        <div class="px-6 py-5">
-          <app-command-detail [aggregateType]="load().type" [command]="selectedCommand()" (loaded)="onDetailLoaded()" />
+        <div class="flex min-h-full flex-col px-6 py-5">
+          <app-command-detail class="flex-1" [aggregateType]="load().type" [command]="selectedCommand()" (loaded)="onDetailLoaded()" />
         </div>
       } @else if (activeListHasItems()) {
         <div class="flex flex-col items-center justify-center h-full gap-3 text-surface-400">
@@ -100,16 +100,17 @@
 
 </div>
 
-<!-- Mobile drawer -->
+<!-- Mobile drawer. Without autofocus: false its close button takes the focus on opening, with a focus ring. -->
 @if (isMobile()) {
   <p-drawer [(visible)]="drawerVisible" position="right"
     [modal]="true" styleClass="w-full" [blockScroll]="true"
     [header]="isEvent(selected()) ? 'Event Details' : 'Command Details'"
-    appendTo="body">
+    appendTo="body"
+    [closeButtonProps]="{ severity: 'secondary', text: true, rounded: true, autofocus: false }">
     @if (isEvent(selected())) {
-      <app-event-detail [event]="selectedEvent()" />
+      <app-event-detail class="min-h-full" [event]="selectedEvent()" />
     } @else {
-      <app-command-detail [aggregateType]="load().type" [command]="selectedCommand()" />
+      <app-command-detail class="min-h-full" [aggregateType]="load().type" [command]="selectedCommand()" />
     }
   </p-drawer>
 }

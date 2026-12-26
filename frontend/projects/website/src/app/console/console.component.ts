@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { ButtonModule } from 'primeng/button';
+import { ButtonModule } from '@openng/optimus-ui/button';
 import { DOCS_URL, GITHUB_URL } from '@eventify/ui/links';
 import { AggregateReplayComponent } from './showcase/aggregate-replay.component';
 import { CommandTraceComponent } from './showcase/command-trace.component';

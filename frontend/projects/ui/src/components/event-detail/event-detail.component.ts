@@ -2,29 +2,31 @@ import { Component, input, output, signal, computed, effect, untracked, inject, 
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, EMPTY, Subscription } from 'rxjs';
-import { ButtonModule } from 'primeng/button';
-import { TagModule } from 'primeng/tag';
-import { TabsModule } from 'primeng/tabs';
-import { TooltipModule } from 'primeng/tooltip';
-import { MessageService } from 'primeng/api';
+import { ButtonModule } from '@openng/optimus-ui/button';
+import { TagModule } from '@openng/optimus-ui/tag';
+import { TabsModule } from '@openng/optimus-ui/tabs';
+import { TooltipModule } from '@openng/optimus-ui/tooltip';
+import { MessageService } from '@openng/optimus-ui/api';
 import { EventDetail, EventMessage } from '../../models';
 import { EventifyService } from '../../services/eventify.service';
-import { JsonHighlightPipe } from '../../pipes/json-highlight.pipe';
+import { JsonViewComponent } from '../json-view/json-view.component';
 import { DetailSkeletonComponent } from '../skeletons/detail-skeleton.component';
 import { afterMinLoading } from '../../loading-timing';
 import { copyToClipboard } from '../../clipboard';
 import { errorDetail } from '../../errors';
-import { cleanPayload, formatPayload, metadataEntries } from '../../payload';
-import { JsonDiffPipe } from '../../pipes/json-diff.pipe';
+import { prettyJson } from '../../json/json';
+import { metadataEntries } from '../../payload';
 
 @Component({
   selector: 'app-event-detail',
   templateUrl: './event-detail.component.html',
   standalone: true,
+  // A column, so the JSON fills what is left of the pane's height.
+  host: { class: 'flex flex-col' },
   imports: [
     DatePipe,
     ButtonModule, TagModule, TabsModule, TooltipModule,
-    JsonHighlightPipe, JsonDiffPipe, DetailSkeletonComponent,
+    JsonViewComponent, DetailSkeletonComponent,
   ],
 })
 export class EventDetailComponent {
@@ -45,18 +47,31 @@ export class EventDetailComponent {
   showDiff = signal(false);
   copiedKey = signal<string | null>(null);
 
-  // Derived once per loaded event, not in the template: payloads can be large, and a template expression runs on every
-  // change detection, which would format, highlight and diff them again for unrelated updates elsewhere on the page.
-  readonly payloadJson = computed(() => { const d = this.detail(); return d ? formatPayload(d.event.payload) : ''; });
+  // Prepared once per loaded event, and only for the tab that is open: payloads can be large.
+  readonly payloadJson = prettyJson(() => { const d = this.detail(); return d && { text: d.event.payload }; });
   readonly metadata = computed(() => metadataEntries(this.detail()?.event.metadata));
-  readonly stateJson = computed(() => { const s = this.detail()?.state; return s ? formatPayload(s.payload) : ''; });
-  // The two sides of the diff. Without a state on one side it compares with an empty object.
-  readonly diffCurrent = computed(() => cleanPayload(this.detail()?.state?.payload ?? {}));
-  readonly diffPrevious = computed(() => cleanPayload(this.detail()?.previousState?.payload ?? {}));
+  readonly stateJson = prettyJson(() => { const s = this.activeTab() === 'state' && this.detail()?.state; return s ? { text: s.payload } : null; });
+  // The two sides of the diff. Without a state on one side it compares with an empty object:
+  // all green when there was no state before this event, all red when there is none after it.
+  readonly diffCurrent = prettyJson(() => this.diffing() ? { text: this.detail()?.state?.payload, comparedWith: this.detail()?.previousState?.payload } : null);
+  readonly diffPrevious = prettyJson(() => this.diffing() ? { text: this.detail()?.previousState?.payload } : null);
   // A diff needs both sides known: an unknown state isn't an empty one.
   readonly canDiff = computed(() => {
     const d = this.detail();
     return !!d && d.stateKnown && d.previousStateKnown && !!(d.state || d.previousState);
+  });
+  readonly diffing = computed(() => this.activeTab() === 'state' && this.showDiff() && this.canDiff());
+  /** The state, or its side of the diff; null until all of it is prepared. */
+  readonly shownState = computed(() => !this.diffing() ? this.stateJson() : this.diffPrevious() === null ? null : this.diffCurrent());
+  /** Shown instead of the state when there is nothing to show. */
+  readonly stateNote = computed(() => {
+    const d = this.detail();
+    if (!d) return null;
+    // The events before this one were deleted at a snapshot: the state after it can't be rebuilt.
+    if (!d.stateKnown) return '// State unknown: the events before this one were deleted when a snapshot was taken';
+    if (this.diffing()) return this.diffCurrent() !== null && this.diffCurrent() === this.diffPrevious() ? '// No changes' : null;
+    // Whatever the reason, e.g. its handler returned null. Show diff still shows what was removed.
+    return d.state ? null : '// No state';
   });
 
   private request?: Subscription;
