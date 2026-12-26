@@ -47,6 +47,7 @@
           icon="pi pi-refresh" size="small" styleClass="!w-24 !border !border-red-300 dark:!border-red-800"
           label="Retry"
           [loading]="retrying()" [disabled]="!payload()"
+          [pTooltip]="payload() ? '' : notLoaded" tooltipPosition="top"
           (onClick)="retry()" />
       </div>
     }
@@ -68,10 +69,10 @@
 
   <div class="flex flex-1 flex-col pt-4">
     @if (activeTab() === 'payload') {
-      <app-json-view [value]="payloadJson()" [note]="payload() ? null : '// The payload could not be loaded'" ariaLabel="Payload">
+      <app-json-view [value]="payloadJson()" [note]="payload() ? null : '// ' + notLoaded" ariaLabel="Payload">
         <p-button [text]="true" [rounded]="true" severity="secondary"
           [icon]="copiedKey() === 'payload' ? 'pi pi-check' : 'pi pi-copy'"
-          [pTooltip]="copiedKey() === 'payload' ? 'Copied!' : 'Copy'" tooltipPosition="top"
+          [pTooltip]="!payload() ? notLoaded : !payloadJson() ? 'Loading…' : copiedKey() === 'payload' ? 'Copied!' : 'Copy'" tooltipPosition="top"
           [disabled]="!payloadJson()" (onClick)="copy(payloadJson()!, 'payload')" />
       </app-json-view>
     }

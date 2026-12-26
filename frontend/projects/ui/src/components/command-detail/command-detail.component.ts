@@ -48,6 +48,7 @@ export class CommandDetailComponent {
   /** The payload of a command the list has without it. */
   private readonly fetchedPayload = signal<string | undefined>(undefined);
   readonly payload = computed(() => this.command()?.payload ?? this.fetchedPayload());
+  readonly notLoaded = 'The payload could not be loaded';
   readonly payloadJson = prettyJson(() => { const text = this.payload(); return text ? { text } : null; });
   readonly metadata = computed(() => metadataEntries(this.command()?.metadata));
 

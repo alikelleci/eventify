@@ -54,7 +54,7 @@
       <app-json-view [value]="payloadJson()" ariaLabel="Payload">
         <p-button [text]="true" [rounded]="true" severity="secondary"
           [icon]="copiedKey() === 'payload' ? 'pi pi-check' : 'pi pi-copy'"
-          [pTooltip]="copiedKey() === 'payload' ? 'Copied!' : 'Copy'" tooltipPosition="top"
+          [pTooltip]="payloadJson() === null ? 'Loading…' : copiedKey() === 'payload' ? 'Copied!' : 'Copy'" tooltipPosition="top"
           [disabled]="payloadJson() === null" (onClick)="copy(payloadJson()!, 'payload')" />
       </app-json-view>
     }
@@ -103,7 +103,7 @@
         @if (d.state) {
           <p-button [text]="true" [rounded]="true" severity="secondary"
             [icon]="copiedKey() === 'state' ? 'pi pi-check' : 'pi pi-copy'"
-            [pTooltip]="copiedKey() === 'state' ? 'Copied!' : 'Copy'" tooltipPosition="top"
+            [pTooltip]="stateJson() === null ? 'Loading…' : copiedKey() === 'state' ? 'Copied!' : 'Copy'" tooltipPosition="top"
             [disabled]="stateJson() === null" (onClick)="copy(stateJson()!, 'state')" />
         }
       </app-json-view>
