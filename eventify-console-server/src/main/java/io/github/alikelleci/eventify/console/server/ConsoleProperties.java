@@ -19,13 +19,15 @@ public record ConsoleProperties(
     Oidc oidc) {
 
   /**
-   * @param issuerUri    the identity provider, e.g. https://login.example.com/realms/ops
-   * @param clientId     the console's client id at the identity provider
-   * @param clientSecret the console's client secret at the identity provider
-   * @param scopes       the scopes to ask for
+   * @param issuerUri     the identity provider, e.g. https://login.example.com/realms/ops
+   * @param clientId      the console's client id at the identity provider
+   * @param clientSecret  the console's client secret at the identity provider
+   * @param scopes        the scopes to ask for
+   * @param maxSessionAge how long a login lasts at most
    */
   public record Oidc(String issuerUri, String clientId, String clientSecret,
-                     @DefaultValue({"openid", "profile", "email"}) List<String> scopes) {
+                     @DefaultValue({"openid", "profile", "email"}) List<String> scopes,
+                     @DefaultValue("12h") Duration maxSessionAge) {
   }
 
   public ConsoleProperties {
@@ -36,6 +38,9 @@ public record ConsoleProperties(
       }
       if (isBlank(oidc.clientSecret())) {
         throw new IllegalArgumentException("eventify.console.oidc.client-secret (EVENTIFY_CONSOLE_OIDC_CLIENTSECRET) is required when login is enabled.");
+      }
+      if (!oidc.scopes().contains("openid")) {
+        throw new IllegalArgumentException("eventify.console.oidc.scopes (EVENTIFY_CONSOLE_OIDC_SCOPES) must contain openid.");
       }
     }
   }

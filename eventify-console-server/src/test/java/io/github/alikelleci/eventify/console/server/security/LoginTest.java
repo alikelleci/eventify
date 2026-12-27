@@ -1,6 +1,5 @@
 package io.github.alikelleci.eventify.console.server.security;
 
-import com.sun.net.httpserver.HttpServer;
 import io.github.alikelleci.eventify.console.client.transport.ConsoleConnector;
 import io.github.alikelleci.eventify.console.protocol.Reply;
 import io.github.alikelleci.eventify.console.protocol.ConsoleProtocol;
@@ -18,12 +17,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-import java.io.IOException;
 import java.util.Set;
-import java.io.OutputStream;
-import java.net.InetSocketAddress;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,9 +32,8 @@ import static org.springframework.security.test.web.reactive.server.SecurityMock
 @DisplayName("Login")
 class LoginTest {
 
-  /** Just enough of an identity provider for the console to start: its discovery document. */
-  static final HttpServer identityProvider = startIdentityProvider();
-  static final String ISSUER = "http://localhost:" + identityProvider.getAddress().getPort();
+  static final FakeIdentityProvider identityProvider = new FakeIdentityProvider();
+  static final String ISSUER = identityProvider.issuer();
 
   @DynamicPropertySource
   static void oidc(DynamicPropertyRegistry registry) {
@@ -50,7 +44,7 @@ class LoginTest {
 
   @AfterAll
   static void stopIdentityProvider() {
-    identityProvider.stop(0);
+    identityProvider.close();
   }
 
   @Value("${local.server.port}")
@@ -143,30 +137,6 @@ class LoginTest {
       await().atMost(Duration.ofSeconds(15)).until(() -> registry.find("login-test", "login-test.a:0") != null);
     } finally {
       connector.stop();
-    }
-  }
-
-  private static HttpServer startIdentityProvider() {
-    try {
-      HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
-      String issuer = "http://localhost:" + server.getAddress().getPort();
-      String discovery = """
-          {"issuer":"%1$s","authorization_endpoint":"%1$s/authorize","token_endpoint":"%1$s/token",
-           "jwks_uri":"%1$s/jwks","userinfo_endpoint":"%1$s/userinfo","end_session_endpoint":"%1$s/logout",
-           "response_types_supported":["code"],"subject_types_supported":["public"],
-           "id_token_signing_alg_values_supported":["RS256"]}""".formatted(issuer);
-      server.createContext("/.well-known/openid-configuration", exchange -> {
-        byte[] body = discovery.getBytes(StandardCharsets.UTF_8);
-        exchange.getResponseHeaders().set("Content-Type", "application/json");
-        exchange.sendResponseHeaders(200, body.length);
-        try (OutputStream out = exchange.getResponseBody()) {
-          out.write(body);
-        }
-      });
-      server.start();
-      return server;
-    } catch (IOException e) {
-      throw new IllegalStateException(e);
     }
   }
 }
