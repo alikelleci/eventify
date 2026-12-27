@@ -15,3 +15,5 @@ server:
 #       issuer-uri:           the identity provider (EVENTIFY_CONSOLE_OIDC_ISSUERURI)
 #       client-id:            (EVENTIFY_CONSOLE_OIDC_CLIENTID)
 #       client-secret:        (EVENTIFY_CONSOLE_OIDC_CLIENTSECRET)
+#       scopes:               default openid, profile, email (EVENTIFY_CONSOLE_OIDC_SCOPES)
+#       max-session-age: 12h  how long a login lasts at most (EVENTIFY_CONSOLE_OIDC_MAXSESSIONAGE)
