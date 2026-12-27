@@ -11,12 +11,15 @@ import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.oauth2.client.oidc.web.server.logout.OidcClientInitiatedServerLogoutSuccessHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrations;
 import org.springframework.security.oauth2.client.registration.InMemoryReactiveClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.ReactiveClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.server.ServerOAuth2AuthorizedClientRepository;
+import org.springframework.security.oauth2.client.web.server.WebSessionServerOAuth2AuthorizedClientRepository;
 import org.springframework.security.web.server.DelegatingServerAuthenticationEntryPoint;
 import org.springframework.security.web.server.DelegatingServerAuthenticationEntryPoint.DelegateEntry;
 import org.springframework.security.web.server.SecurityWebFilterChain;
@@ -25,6 +28,7 @@ import org.springframework.security.web.server.authentication.RedirectServerAuth
 import org.springframework.security.web.server.csrf.CookieServerCsrfTokenRepository;
 import org.springframework.security.web.server.csrf.CsrfToken;
 import org.springframework.security.web.server.csrf.ServerCsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.server.firewall.ServerExchangeRejectedException;
 import org.springframework.security.web.server.firewall.ServerWebExchangeFirewall;
 import org.springframework.security.web.server.firewall.StrictServerWebExchangeFirewall;
 import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers;
@@ -48,7 +52,8 @@ public class SecurityConfiguration {
 
   @Bean
   public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http, ConsoleProperties properties,
-                                                       ObjectProvider<ReactiveClientRegistrationRepository> registrations) {
+                                                       ObjectProvider<ReactiveClientRegistrationRepository> registrations,
+                                                       ObjectProvider<ServerOAuth2AuthorizedClientRepository> clients) {
     if (!properties.loginEnabled()) {
       log.warn("No login configured, anyone who can reach the console can use it: setting=eventify.console.oidc");
       return http
@@ -71,7 +76,8 @@ public class SecurityConfiguration {
 
     return http
         .authorizeExchange(exchanges -> exchanges.anyExchange().authenticated())
-        .oauth2Login(login -> {})
+        .oauth2Login(login -> login.authenticationFailureHandler(new RefusedLogin()))
+        .addFilterBefore(new SessionRefreshFilter(clients.getObject(), properties.oidc().maxSessionAge()), SecurityWebFiltersOrder.AUTHORIZATION)
         .logout(logout -> logout.logoutSuccessHandler(logoutSuccessHandler))
         .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(entryPoint))
         // The UI sends the token from the XSRF-TOKEN cookie back in the X-XSRF-TOKEN header, as Angular does by default.
@@ -93,6 +99,13 @@ public class SecurityConfiguration {
         .scope(oidc.scopes())
         .build();
     return new InMemoryReactiveClientRegistrationRepository(registration);
+  }
+
+  /** Tokens belong to a login, so they are kept in its session: Spring's default keeps one per person. */
+  @Bean
+  @Conditional(LoginEnabled.class)
+  public ServerOAuth2AuthorizedClientRepository authorizedClients() {
+    return new WebSessionServerOAuth2AuthorizedClientRepository();
   }
 
   /** The same rule as {@link ConsoleProperties#loginEnabled()}, read before the properties are a bean. */
@@ -118,7 +131,10 @@ public class SecurityConfiguration {
     firewall.setAllowSemicolon(true);
     firewall.setAllowUrlEncodedPercent(true);
     firewall.setAllowBackSlash(true);
-    return firewall;
+    // A browser reads //name as another site: the login would go back to there.
+    return exchange -> exchange.getRequest().getURI().getRawPath().matches("/[/\\\\].*")
+        ? Mono.error(new ServerExchangeRejectedException("The address starts with a double slash."))
+        : firewall.getFirewalledExchange(exchange);
   }
 
   /** Spring only creates the CSRF cookie when something asks for the token; this asks on every request. */

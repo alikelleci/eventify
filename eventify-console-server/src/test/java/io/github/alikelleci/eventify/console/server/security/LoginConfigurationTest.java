@@ -35,16 +35,23 @@ class LoginConfigurationTest {
     // An environment variable that is set, but empty: EVENTIFY_CONSOLE_OIDC_ISSUERURI=
     context.withPropertyValues("eventify.console.oidc.issuer-uri=")
         .run(started -> assertThat(started).hasNotFailed().doesNotHaveBean("loginOnly"));
-    assertThat(new ConsoleProperties(null, null, new ConsoleProperties.Oidc(" ", null, null, List.of())).loginEnabled()).isFalse();
+    assertThat(new ConsoleProperties(null, null, new ConsoleProperties.Oidc(" ", null, null, List.of(), null)).loginEnabled()).isFalse();
   }
 
   @Test
   @DisplayName("Should fail at startup when login has no client id or secret")
   void aLoginWithoutClientIdOrSecretFailsAtStartup() {
-    assertThatThrownBy(() -> new ConsoleProperties(null, null, new ConsoleProperties.Oidc("https://login.example.com", null, "secret", List.of())))
+    assertThatThrownBy(() -> new ConsoleProperties(null, null, new ConsoleProperties.Oidc("https://login.example.com", null, "secret", List.of(), null)))
         .hasMessageContaining("EVENTIFY_CONSOLE_OIDC_CLIENTID");
-    assertThatThrownBy(() -> new ConsoleProperties(null, null, new ConsoleProperties.Oidc("https://login.example.com", "console", "", List.of())))
+    assertThatThrownBy(() -> new ConsoleProperties(null, null, new ConsoleProperties.Oidc("https://login.example.com", "console", "", List.of(), null)))
         .hasMessageContaining("EVENTIFY_CONSOLE_OIDC_CLIENTSECRET");
+  }
+
+  @Test
+  @DisplayName("Should fail at startup when the scopes have no openid")
+  void scopesWithoutOpenidFailAtStartup() {
+    assertThatThrownBy(() -> new ConsoleProperties(null, null, new ConsoleProperties.Oidc("https://login.example.com", "console", "secret", List.of("profile"), null)))
+        .hasMessageContaining("EVENTIFY_CONSOLE_OIDC_SCOPES");
   }
 
   @Configuration
