@@ -67,13 +67,13 @@ const EXTENSIONS: Extension[] = [
   `,
   styles: `
     app-json-view {
-      --json-background: var(--p-surface-50); --json-border: var(--p-surface-200); --json-gutter: var(--p-surface-400); --json-fold: var(--p-surface-500);
+      --json-background: var(--p-surface-50); --json-border: var(--p-surface-200); --json-gutter: var(--p-surface-500); --json-fold: var(--p-surface-500);
       --json-key: #0f766e; --json-string: #b45309; --json-number: #2563eb; --json-boolean: #7c3aed; --json-null: #64748b;
       display: block; position: relative; flex: 1 1 auto; min-height: 12rem;
     }
     @media (prefers-color-scheme: dark) {
       app-json-view {
-        --json-background: var(--p-surface-950); --json-border: var(--p-surface-800); --json-gutter: var(--p-surface-600); --json-fold: var(--p-surface-400);
+        --json-background: var(--p-surface-950); --json-border: var(--p-surface-800); --json-gutter: var(--p-surface-400); --json-fold: var(--p-surface-400);
         --json-key: #5eead4; --json-string: #fcd34d; --json-number: #93c5fd; --json-boolean: #c4b5fd; --json-null: #94a3b8;
       }
     }
